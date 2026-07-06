@@ -25,13 +25,14 @@ function App() {
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      setAuthLoading(false);
-    });
+    let isInitialCheckDone = false;
 
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session);
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, newSession) => {
+      setSession(newSession);
+      if (!isInitialCheckDone) {
+        isInitialCheckDone = true;
+        setAuthLoading(false);
+      }
     });
 
     return () => listener.subscription.unsubscribe();
