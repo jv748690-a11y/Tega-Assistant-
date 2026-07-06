@@ -1,8 +1,12 @@
 import { useEffect, useRef, useState } from "react";
+import type { Session } from "@supabase/supabase-js";
 import type { Message } from "./types";
 import { sendMessage } from "./utils/api";
+import { supabase } from "./utils/supabase";
+import { loadMessages, saveMessage } from "./utils/messages";
 import ChatMessage from "./components/ChatMessage";
 import ChatInput from "./components/ChatInput";
+import Auth from "./components/Auth";
 
 const WELCOME: Message = {
   id: "welcome",
@@ -13,16 +17,43 @@ const WELCOME: Message = {
 };
 
 function App() {
+  const [session, setSession] = useState<Session | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
   const [messages, setMessages] = useState<Message[]>([WELCOME]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setSession(session);
+      setAuthLoading(false);
+    });
+
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      setSession(session);
+    });
+
+    return () => listener.subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    if (!session) return;
+
+    loadMessages(session.user.id).then((history) => {
+      if (history.length > 0) {
+        setMessages(history);
+      }
+    });
+  }, [session]);
+
+  useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, isLoading]);
 
   const handleSend = async (text: string) => {
+    if (!session) return;
+
     const userMessage: Message = {
       id: crypto.randomUUID(),
       role: "user",
@@ -35,17 +66,18 @@ function App() {
     setIsLoading(true);
     setError(null);
 
+    saveMessage(session.user.id, userMessage);
+
     try {
       const reply = await sendMessage(nextMessages.filter((m) => m.id !== "welcome"));
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: crypto.randomUUID(),
-          role: "assistant",
-          content: reply,
-          timestamp: Date.now(),
-        },
-      ]);
+      const assistantMessage: Message = {
+        id: crypto.randomUUID(),
+        role: "assistant",
+        content: reply,
+        timestamp: Date.now(),
+      };
+      setMessages((prev) => [...prev, assistantMessage]);
+      saveMessage(session.user.id, assistantMessage);
     } catch {
       setError("Tega couldn't respond just now — check your connection or try again.");
     } finally {
@@ -53,16 +85,37 @@ function App() {
     }
   };
 
+  const handleSignOut = async () => {
+    await supabase.auth.signOut();
+    setMessages([WELCOME]);
+  };
+
+  if (authLoading) {
+    return <div className="h-screen flex items-center justify-center bg-paper text-ink-soft">Loading...</div>;
+  }
+
+  if (!session) {
+    return <Auth />;
+  }
+
   return (
     <div className="h-screen flex flex-col bg-paper">
-      <header className="border-b border-line px-6 py-4 flex items-center gap-3">
-        <div className="w-9 h-9 rounded-full bg-coral text-paper flex items-center justify-center font-display font-semibold">
-          T
+      <header className="border-b border-line px-6 py-4 flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-full bg-coral text-paper flex items-center justify-center font-display font-semibold">
+            T
+          </div>
+          <div>
+            <h1 className="font-display text-lg font-semibold leading-tight">Tega</h1>
+            <p className="text-xs text-ink-soft">Your collaborative assistant</p>
+          </div>
         </div>
-        <div>
-          <h1 className="font-display text-lg font-semibold leading-tight">Tega</h1>
-          <p className="text-xs text-ink-soft">Your collaborative assistant</p>
-        </div>
+        <button
+          onClick={handleSignOut}
+          className="text-xs text-ink-soft hover:text-ink transition-colors"
+        >
+          Sign out
+        </button>
       </header>
 
       <main className="flex-1 overflow-y-auto px-4 py-6">
