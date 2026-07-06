@@ -1,0 +1,28 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Space Grotesk", sans-serif;
+  --font-body: "Inter", sans-serif;
+
+  --color-paper: #FAF8F4;
+  --color-paper-dim: #F1ECE3;
+  --color-ink: #1F1B16;
+  --color-ink-soft: #56504A;
+  --color-coral: #E8623A;
+  --color-coral-soft: #F2916F;
+  --color-line: #E3DACB;
+}
+
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+  body {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-body);
+  }
+  h1, h2, .font-display {
+    font-family: var(--font-display);
+  }
+}
