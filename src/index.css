@@ -21,8 +21,17 @@
     background: var(--color-paper);
     color: var(--color-ink);
     font-family: var(--font-body);
+    transition: background 0.2s ease, color 0.2s ease;
   }
   h1, h2, .font-display {
     font-family: var(--font-display);
+  }
+
+  html.dark {
+    --color-paper: #1A1714;
+    --color-paper-dim: #24201B;
+    --color-ink: #F5F1EA;
+    --color-ink-soft: #B8AFA2;
+    --color-line: #35302A;
   }
 }

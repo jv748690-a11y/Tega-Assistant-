@@ -13,6 +13,7 @@ import {
   renameConversation,
 } from "./utils/conversations";
 import { listReminders, addReminder, toggleReminder, deleteReminder } from "./utils/reminders";
+import { exportConversation } from "./utils/export";
 import ChatMessage from "./components/ChatMessage";
 import ChatInput from "./components/ChatInput";
 import Auth from "./components/Auth";
@@ -43,6 +44,17 @@ function App() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+
+  const [isDark, setIsDark] = useState<boolean>(() => {
+    const stored = localStorage.getItem("tega-theme");
+    if (stored) return stored === "dark";
+    return window.matchMedia("(prefers-color-scheme: dark)").matches;
+  });
+
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", isDark);
+    localStorage.setItem("tega-theme", isDark ? "dark" : "light");
+  }, [isDark]);
 
   // --- Auth ---
   useEffect(() => {
@@ -204,6 +216,10 @@ function App() {
         }}
         onNew={handleNewConversation}
         onDelete={handleDeleteConversation}
+        onRename={(id, title) => {
+          renameConversation(id, title);
+          setConversations((prev) => prev.map((c) => (c.id === id ? { ...c, title } : c)));
+        }}
         isOpen={isSidebarOpen}
         onClose={() => setIsSidebarOpen(false)}
       />
@@ -223,15 +239,32 @@ function App() {
             </div>
             <div>
               <h1 className="font-display text-lg font-semibold leading-tight">Tega</h1>
-              <p className="text-xs text-ink-soft">Your collaborative assistant</p>
+              <p className="text-xs text-ink-soft hidden sm:block">Your collaborative assistant</p>
             </div>
           </div>
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3 md:gap-4">
+            <button
+              onClick={() => {
+                const activeConv = conversations.find((c) => c.id === activeConversationId);
+                exportConversation(activeConv?.title ?? "Tega conversation", messages);
+              }}
+              className="text-xs text-ink-soft hover:text-ink transition-colors hidden sm:inline"
+              aria-label="Export conversation"
+            >
+              ⬇ Export
+            </button>
+            <button
+              onClick={() => setIsDark((prev) => !prev)}
+              className="text-xs text-ink-soft hover:text-ink transition-colors"
+              aria-label="Toggle dark mode"
+            >
+              {isDark ? "☀️" : "🌙"}
+            </button>
             <button
               onClick={() => setIsRemindersOpen(true)}
               className="text-xs text-ink-soft hover:text-ink transition-colors flex items-center gap-1"
             >
-              🔔 Reminders
+              🔔<span className="hidden sm:inline">Reminders</span>
               {reminders.filter((r) => !r.isDone).length > 0 && (
                 <span className="bg-coral text-paper rounded-full w-4 h-4 text-[10px] flex items-center justify-center">
                   {reminders.filter((r) => !r.isDone).length}
@@ -239,7 +272,8 @@ function App() {
               )}
             </button>
             <button onClick={handleSignOut} className="text-xs text-ink-soft hover:text-ink transition-colors">
-              Sign out
+              <span className="hidden sm:inline">Sign out</span>
+              <span className="sm:hidden">⎋</span>
             </button>
           </div>
         </header>
